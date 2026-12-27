@@ -23,3 +23,20 @@ Thumbs.db
 
 # Python cache
 .pytest_cache/
+.venv/
+.env.*
+*.env
+
+# Local camera data, face embeddings and model weights
+database/
+person1.jpg
+target.jpg
+*.npy
+*.npz
+*.pt
+*.onnx
+*.task
+*.exe
+
+# Runtime handoff between recognition and MAVSDK
+src/gesture_command.txt

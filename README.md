@@ -1,269 +1,105 @@
-# 🚁 Gesture-Controlled Drone using Computer Vision
-
-An AI-powered autonomous drone control system that allows a user to control a drone using hand gestures instead of a traditional remote controller. The system also performs real-time face detection and tracking using computer vision techniques.
-
----
-
-## 📌 Project Overview
-
-This project integrates **Computer Vision**, **MediaPipe**, **OpenCV**, **MAVSDK**, **PX4 Autopilot**, **Gazebo Simulation**, and **QGroundControl** to create an intelligent drone control system.
-
-The webcam captures live video, detects hand gestures and faces, converts them into drone movement commands, and sends those commands to the PX4 flight controller through MAVSDK.
-
----
-
-## ✨ Features
-
-- ✋ Real-time Hand Gesture Recognition
-- 😊 Real-time Face Detection
-- 🎯 Face Tracking
-- 🚁 Gesture-Based Drone Navigation
-- 📡 MAVSDK Communication
-- 🛰 PX4 SITL Simulation
-- 🌍 Gazebo Drone Simulation
-- 🎮 QGroundControl Monitoring
-- 💻 Fully Software-Based Prototype
-
----
-
-# 🛠 Technology Stack
-
-| Category | Technology |
-|----------|------------|
-| Programming Language | Python 3.10 |
-| Computer Vision | OpenCV |
-| AI Framework | MediaPipe |
-| Face Detection Model | BlazeFace |
-| Hand Detection Model | MediaPipe Hands |
-| Drone SDK | MAVSDK |
-| Flight Controller | PX4 Autopilot |
-| Drone Simulator | Gazebo Sim |
-| Ground Control Station | QGroundControl |
-| Communication Protocol | MAVLink |
-| Operating System | Windows + WSL Ubuntu |
-
----
-
-# 🏗 System Architecture
-
-```
-                  Webcam
-                     │
-                     ▼
-            OpenCV Video Capture
-                     │
-                     ▼
-     MediaPipe Face & Hand Detection
-                     │
-                     ▼
-       Gesture Recognition Logic
-                     │
-                     ▼
-      Python Drone Control Program
-                     │
-                     ▼
-                MAVSDK API
-                     │
-                     ▼
-             MAVLink Protocol
-                     │
-                     ▼
-            PX4 Autopilot (SITL)
-                     │
-                     ▼
-            Gazebo Drone Simulator
-                     │
-                     ▼
-            QGroundControl GUI
-```
-
----
-
-# 📂 Project Structure
-
-```
-Gesture-Controlled-Drone
-│
-├── README.md
-├── LICENSE
-├── requirements.txt
-├── .gitignore
-│
-├── src
-│   ├── drone_brain.py
-│   ├── drone_tracker.py
-│   ├── gesture_drone_control.py
-│   ├── gesture_recognition.py
-│   ├── keyboard_drone.py
-│   ├── realtime_face.py
-│   └── tests
-│       ├── drone_test.py
-│       ├── face_test.py
-│       ├── gesture_test.py
-│       └── test_movement.py
-│
-├── docs
-├── images
-├── videos
-├── models
-└── assets
-```
+# AI Selfie Drone: gesture control and face tracking
 
----
+A Python prototype for the **PX4 x500 in Gazebo simulation**. The Windows webcam supplies the images. Python sends flight commands to PX4 through MAVSDK and MAVLink. Run **one mode at a time**: both use the same camera and UDP port.
 
-# 🤖 Models Used
+**Simulation only.** This project has not been validated on a physical aircraft. The autonomous script arms and takes off as soon as it connects, before it finds a face. Use an isolated simulator with no hardware connected.
 
-## Face Detection
+## Setup
 
-- BlazeFace
-- Developed by Google
-- Optimized for real-time detection
-- Used through MediaPipe
+The development setup used Windows, Python 3.10, Ubuntu in WSL2, PX4 SITL, Gazebo and QGroundControl. Install [PX4 and Gazebo](https://docs.px4.io/main/en/sim_gazebo_gz/) in WSL first. From **Windows Command Prompt** in the project root, create the two environments once:
 
-### Why BlazeFace?
+~~~bat
+py -3.10 -m venv drone_env
+drone_env\Scripts\python.exe -m pip install -r requirements.txt
+py -3.10 -m venv gesture_env
+gesture_env\Scripts\python.exe -m pip install -r requirements-gesture.txt
+~~~
 
-- Lightweight
-- High speed
-- Low latency
-- Works well on CPU
-- Suitable for drones
+Use the matching environment for each script. InsightFace may require C++ build tools on Windows. The first vision run may download model weights. Check the model licences before using them outside a research project.
 
----
+## Start the simulator
 
-## Hand Detection
+Open QGroundControl, then run this in **WSL** from the PX4 source directory:
 
-MediaPipe Hands
+~~~sh
+cd ~/PX4-Autopilot
+PX4_GZ_WORLD=baylands PX4_NET_INTERFACE=eth0 make px4_sitl gz_x500
+~~~
 
-Features
+Wait for PX4 to report readiness. Start either mode below from the repository root. If the Windows program is still waiting for PX4, see [Connecting WSL to Windows](#connecting-wsl-to-windows).
 
-- Detects 21 Hand Landmarks
-- Real-time tracking
-- Works without GPU
-- Accurate fingertip detection
+## Mode 1: hand gestures
 
----
+In **Windows CMD 1**, make sure no previous controller is running. Clear any stale command before starting:
 
-# 📷 Images
+~~~bat
+if exist src\gesture_command.txt del src\gesture_command.txt
+drone_env\Scripts\activate
+python src\test_mavsdk.py
+~~~
 
-## Gazebo Simulation
+In **Windows CMD 2**, from the same project root:
 
-> Add image here
+~~~bat
+gesture_env\Scripts\activate
+python src\gesture_recognition.py
+~~~
 
-```
-images/gazebo_simulation.png
-```
+MediaPipe detects hand landmarks. The recognizer writes each changed command to `src/gesture_command.txt` and the controller reads it about every 100 ms. The thumb check assumes a particular hand orientation. Verify the displayed command before relying on it.
 
----
+| Raised fingers | Command |
+| --- | --- |
+| 0 (fist) | Land |
+| 1 | Take off |
+| 2 | Forward |
+| 3 | Right |
+| 4 | Left |
+| 5 | Backward |
+| No hand detected | Request hover while airborne |
 
-## QGroundControl
+The controller waits for at least 2 m relative altitude before starting Offboard mode. Direction commands request 1 m/s relative to the simulated drone. **Land and confirm touchdown before closing the camera.** Pressing Esc closes the recognizer but does not clear its last command. If the recognizer stops unexpectedly, use QGroundControl to land the simulated vehicle.
 
-> Add image here
+## Mode 2: face tracking
 
-```
-images/qgroundcontrol_interface.png
-```
+Use a clear photo of one consenting subject. Save it locally as `database/target.jpg` inside the project root. The registration script selects the largest face. Run it **each time you replace the photo**, since changing the JPEG alone does not update the stored embedding.
 
----
+~~~bat
+drone_env\Scripts\activate
+python vision\register_face.py
+~~~
 
-## System Architecture
+Check for `TARGET REGISTERED SUCCESSFULLY` and a nonempty `database/target_embedding.npy`. If the file is missing or empty, run registration again. For a camera-only check without starting a flight, run `python vision\face_detector.py` and press Esc to finish. Its 0.55 threshold is lower than the mission's 0.75 threshold.
 
-> Add image here
+With the simulator ready and the camera free, use the same activated `drone_env` terminal:
 
-```
-images/project_architecture.png
-```
+~~~bat
+python autonomous_main.py
+~~~
 
----
+YOLOv8n detects people, ByteTrack assigns track IDs, and InsightFace (buffalo_l) compares a detected face to the registered embedding using cosine similarity. A score of at least 0.75 locks the associated person. The score is a match measure, not an accuracy estimate.
 
-# 🚀 Installation
+The mission switches between SEARCH and FOLLOW. SEARCH requests a 20°/s yaw rate. FOLLOW uses the person's bounding box center and width to produce bounded velocity commands. The controller uses proportional gains, not full PID feedback. The webcam is fixed to the computer, so the simulated drone's motion does not change the camera view. Press Esc in the tracker window to request mission cleanup, then confirm landing in QGroundControl.
 
-Clone Repository
+## Connecting WSL to Windows
 
-```bash
-git clone https://github.com/yashas067/Gesture-Controlled-Drone.git
-```
+Both flight controllers listen on Windows UDP port 14540. QGroundControl uses a separate link on port 14550. In a second WSL terminal, run `ip route show default`. For the usual WSL2 NAT setup, use the address after `via` as the Windows host IP. If MAVSDK remains disconnected, replace `WINDOWS_HOST_IP` below with that address and run these commands at the simulator's **pxh>** prompt, not in Bash:
 
-Go inside project
+~~~text
+mavlink stop -u 14580
+mavlink start -u 14580 -t WINDOWS_HOST_IP -o 14540 -m onboard -f
+mavlink status
+~~~
 
-```bash
-cd Gesture-Controlled-Drone
-```
+Check for traffic on the onboard link (local port 14580, remote port 14540). Do not run another MAVSDK server on the same port.
 
-Install dependencies
+## Project files
 
-```bash
-pip install -r requirements.txt
-```
+- `src/gesture_recognition.py` and `src/test_mavsdk.py`: the two gesture processes.
+- `autonomous_main.py` and `mission/`: mission startup, state transitions and cleanup.
+- `vision/`: registration, tracking, target lock and movement calculations.
+- `src/drone_controller.py`: MAVSDK connection and autonomous flight commands.
+- [Final review presentation](docs/final%20review.pptx).
 
----
+Other scripts in `src/` and `vision/` are earlier experiments. Some use optional packages such as DeepFace or keyboard and are not part of the two setups above.
 
-# ▶ Running the Project
-
-Start PX4 Simulation
-
-```bash
-start_px4.bat
-```
-
-Start MAVSDK Server
-
-```bash
-mavsdk_server.exe -p 50051
-```
-
-Run Gesture Controller
-
-```bash
-python src/gesture_drone_control.py
-```
-
----
-
-# 📈 Workflow
-
-1. Webcam captures live video.
-2. OpenCV reads video frames.
-3. MediaPipe detects hands and face.
-4. Gesture Recognition module identifies gestures.
-5. Python converts gesture into movement commands.
-6. MAVSDK sends commands using MAVLink.
-7. PX4 receives commands.
-8. Gazebo simulates drone movement.
-9. QGroundControl displays drone telemetry.
-
----
-
-# 🎯 Future Scope
-
-- Voice Control
-- Obstacle Avoidance
-- Object Detection
-- Autonomous Navigation
-- GPS Waypoint Missions
-- Mobile App Integration
-- Multi-Drone Control
-- AI-based Gesture Learning
-
----
-
-# 👨‍💻 Author
-
-**S Yashas**
-
-Artificial Intelligence & Data Science
-
-SJC Institute of Technology
-
-GitHub
-
-https://github.com/yashas067
-
-LinkedIn
-
-https://www.linkedin.com/in/s-yashas-312536389
-
----
-
-# ⭐ If you like this project
-
-Please consider giving it a ⭐ on GitHub.
+**S Yashas** · Artificial Intelligence & Data Science, SJC Institute of Technology · [GitHub](https://github.com/yashas067) · [LinkedIn](https://www.linkedin.com/in/s-yashas-312536389)
