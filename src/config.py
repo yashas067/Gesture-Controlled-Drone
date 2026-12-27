@@ -1,0 +1,20 @@
+# ============================
+# Drone Parameters
+# ============================
+
+TAKEOFF_HEIGHT = 2.5
+
+FORWARD_SPEED = 1.0
+SIDE_SPEED = 1.0
+UP_SPEED = 0.8
+YAW_SPEED = 30
+
+FACE_DISTANCE_MIN = 140
+FACE_DISTANCE_MAX = 220
+
+CENTER_THRESHOLD = 50
+
+CAMERA_INDEX = 0
+
+FRAME_WIDTH = 640
+FRAME_HEIGHT = 480
